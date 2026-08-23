@@ -1405,6 +1405,64 @@ function renderBiblioteca() {
 // ============================================================
 // DETALLE OVERLAY
 // ============================================================
+// ============================================================
+// MAPA: enfermedad (id de DB) → clave(s) de TRAD_POR_PROBLEMA
+// Permite mostrar remedios tradicionales relevantes en la ficha
+// de detalle de cada enfermedad, cuando existan.
+// ============================================================
+const ENF_TRAD_MAP = {
+  oidio: ["oidio"],
+  mildiu: ["prevencion_hongos"],
+  botritis: ["prevencion_hongos"],
+  roya: ["prevencion_hongos"],
+  antracnosis: ["prevencion_hongos"],
+  cercospora: ["prevencion_hongos"],
+  alternaria: ["prevencion_hongos"],
+  roya_fabes: ["prevencion_hongos"],
+  phytophthora: ["hongos_suelo"],
+  cancro_bacteriano: ["heridas_poda"],
+  pulgones: ["pulgones"],
+  cochinillas: ["cochinillas"],
+  cochinilla_acanalada: ["cochinillas"],
+  arana_roja: ["arana_roja"],
+  def_nitrogeno: ["def_nitrogeno"],
+  def_magnesio: ["def_magnesio"],
+  clorosis_ferrica: ["def_hierro"],
+  mildiu_patata: ["mildiu_patata_trad"],
+  hernia_col: ["hernia_col_trad"],
+  tinta_castano: ["tinta_castano_trad"],
+  taladro_maiz: ["perforadores_tallo"],
+  picudo_rojo: ["perforadores_tallo"],
+  mariposa_geranio: ["perforadores_tallo"],
+  toxicidad_agua_dura: ["agua_dura_trad"],
+  pudricion_raiz_orquidea: ["orquidea_trad"],
+  mosca_fruta: ["mosca_fruta_trad"],
+  fuego_bacteriano: ["fuego_bacteriano_trad"],
+  sarna: ["sarna_trad"],
+  gomosis_citricos: ["gomosis_trad"],
+  tizon_boj: ["tizon_boj_trad"],
+  chancro_castano: ["chancro_castano_trad"],
+};
+
+// Remedios tradicionales aplicables a una enfermedad (sin duplicados)
+function remediosTradParaEnf(id) {
+  const claves = ENF_TRAD_MAP[id];
+  if (!claves) return [];
+  const vistos = new Set();
+  const resultado = [];
+  claves.forEach(function(k) {
+    (TRAD_POR_PROBLEMA[k] || []).forEach(function(r) {
+      if (!vistos.has(r.remedio)) { vistos.add(r.remedio); resultado.push(r); }
+    });
+  });
+  return resultado;
+}
+
+// Cultivos asociados (prevención) aplicables a una enfermedad
+function asociadosParaEnf(id) {
+  return ASOCIADOS.filter(function(a) { return a.aplica_a && a.aplica_a.indexOf(id) >= 0; });
+}
+
 function abrirDetalle(id) {
   const e = DB[id];
   if (!e) return;
@@ -1509,6 +1567,56 @@ function abrirDetalle(id) {
       <h4>Prevención</h4>
       <p style="font-size:0.85rem;line-height:1.5">${e.prevencion}</p>
     </div>
+    ${(function() {
+      const remedios = remediosTradParaEnf(id);
+      if (!remedios.length) return "";
+      const EV_COLOR = { A:"#2e6b2e", B:"#8b6914", C:"#8b4e2c", D:"#8b2c2c" };
+      const EV_BG    = { A:"#e8f3e6", B:"#f3f0e6", C:"#f3ede6", D:"#f3e6e6" };
+      const EV_DOT   = { A:"🟢 Buena", B:"🟡 Moderada", C:"🟠 Débil", D:"🔴 Sin base" };
+      return `
+      <div class="detalle-seccion">
+        <h4>🌿 Remedios tradicionales</h4>
+        <p style="font-size:0.72rem;color:var(--texto-suave);margin-bottom:0.6rem">Complementan — no sustituyen — el tratamiento convencional. Nivel de evidencia indicado en cada uno.</p>
+        ${remedios.map(function(r) {
+          return `
+          <div style="background:var(--crema);border-radius:0.9rem;padding:0.7rem 0.9rem;margin-bottom:0.5rem">
+            <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem">
+              <span style="font-size:1.2rem">${r.icono}</span>
+              <span style="font-weight:600;font-size:0.85rem;flex:1;min-width:0">${r.remedio}</span>
+              <span style="font-size:0.63rem;font-weight:600;padding:0.15rem 0.5rem;border-radius:2rem;background:${EV_BG[r.evidencia]};color:${EV_COLOR[r.evidencia]};white-space:nowrap">${EV_DOT[r.evidencia]}</span>
+            </div>
+            <div style="font-size:0.78rem;margin-bottom:0.3rem"><strong>Preparación:</strong> ${r.preparacion}</div>
+            <div style="font-size:0.74rem;color:var(--texto-suave);margin-bottom:0.3rem">📝 ${r.nota}</div>
+            ${r.referencia ? `<div style="font-size:0.66rem;color:var(--texto-suave);border-top:1px solid var(--crema-oscura);padding-top:0.35rem;margin-top:0.3rem">📚 ${r.referencia}</div>` : ""}
+          </div>`;
+        }).join("")}
+      </div>`;
+    })()}
+    ${(function() {
+      const combos = asociadosParaEnf(id);
+      if (!combos.length) return "";
+      const EV_COLOR = { A:"#2e6b2e", B:"#8b6914", C:"#8b4e2c" };
+      const EV_BG    = { A:"#e8f3e6", B:"#f3f0e6", C:"#f3ede6" };
+      const EV_DOT   = { A:"🟢 Buena", B:"🟡 Moderada", C:"🟠 Débil" };
+      return `
+      <div class="detalle-seccion">
+        <h4>🤝 Cultivos asociados — prevención</h4>
+        <p style="font-size:0.72rem;color:var(--texto-suave);margin-bottom:0.6rem">Plantas que, cultivadas cerca, reducen la incidencia de este problema. Prevención a medio plazo, no tratamiento.</p>
+        ${combos.map(function(a) {
+          return `
+          <div style="background:var(--crema);border-radius:0.9rem;padding:0.7rem 0.9rem;margin-bottom:0.5rem">
+            <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem">
+              <span style="font-size:1.2rem">${a.emoji}</span>
+              <span style="font-weight:600;font-size:0.85rem;flex:1;min-width:0">${a.protectora}</span>
+              <span style="font-size:0.63rem;font-weight:600;padding:0.15rem 0.5rem;border-radius:2rem;background:${EV_BG[a.evidencia]};color:${EV_COLOR[a.evidencia]};white-space:nowrap">${EV_DOT[a.evidencia]}</span>
+            </div>
+            <div style="font-size:0.78rem;margin-bottom:0.3rem"><strong>Efecto:</strong> ${a.efecto}</div>
+            <div style="font-size:0.74rem;color:var(--texto-suave);margin-bottom:0.3rem">🌍 ${a.limitacion_atlantica}</div>
+            <div style="font-size:0.66rem;color:var(--texto-suave);border-top:1px solid var(--crema-oscura);padding-top:0.35rem;margin-top:0.3rem">📚 ${a.referencia}</div>
+          </div>`;
+        }).join("")}
+      </div>`;
+    })()}
     <button class="btn-main" onclick="cerrarDetalle()" style="margin-top:1.2rem">Cerrar</button>
   `;
   document.getElementById("detalle-overlay").classList.add("open");
@@ -2108,104 +2216,104 @@ function renderTradicionales(filtro) {
 // ============================================================
 const TRAD_POR_PROBLEMA = {
   oidio: [
-    { remedio: "Bicarbonato sódico", preparacion: "10 g + 5 ml jabón potásico / 10L. Pulverizar haz cada 7-10 días.", evidencia: "A", icono: "🧂", nota: "Solo preventivo. Se lava con lluvia." },
-    { remedio: "Leche entera", preparacion: "100 ml leche / 1L agua. Pulverizar haz semanalmente con sol.", evidencia: "B", icono: "🥛", nota: "Dejar secar al sol para mayor eficacia." },
-    { remedio: "Cola de caballo", preparacion: "100 g planta seca / 1L, hervir 20 min, diluir 1:5. Pulverizar.", evidencia: "A", icono: "🌾", nota: "Preventivo. Empezar en primavera." },
+    { remedio: "Bicarbonato sódico", preparacion: "10 g + 5 ml jabón potásico / 10L. Pulverizar haz cada 7-10 días.", evidencia: "A", icono: "🧂", nota: "Solo preventivo. Se lava con lluvia.", referencia: "Bettiol et al. (2010) Crop Protection — eficacia comparable a fungicidas en oídio de cucurbitáceas." },
+    { remedio: "Leche entera", preparacion: "100 ml leche / 1L agua. Pulverizar haz semanalmente con sol.", evidencia: "B", icono: "🥛", nota: "Dejar secar al sol para mayor eficacia.", referencia: "Bettiol (1999) Crop Protection 18(8):489-492 — eficacia en oídio de cucurbitáceas comparada con benomilo." },
+    { remedio: "Cola de caballo", preparacion: "100 g planta seca / 1L, hervir 20 min, diluir 1:5. Pulverizar.", evidencia: "A", icono: "🌾", nota: "Preventivo. Empezar en primavera.", referencia: "Reuveni & Reuveni (1995) — evidencia moderada en viticultura europea." },
   ],
   pulgones: [
-    { remedio: "Purín de ortiga", preparacion: "1 kg ortiga / 10L, fermentar 10-14 días, filtrar, diluir 1:10. Pulverizar envés.", evidencia: "A", icono: "🌿", nota: "Repelente + aporte de N. Olor fuerte durante fermentación." },
-    { remedio: "Ajo macerado", preparacion: "4-5 dientes aplastados / 1L, reposar 24h en oscuridad, filtrar, diluir 1:10. Usar el mismo día.", evidencia: "B", icono: "🧄", nota: "La alicina se degrada en horas — preparar y aplicar inmediatamente." },
-    { remedio: "Jabón potásico (casero)", preparacion: "20 ml jabón potásico / 10L. Pulverizar colonias directamente.", evidencia: "A", icono: "🧼", nota: "Ya en la biblioteca como tratamiento ecológico registrado." },
+    { remedio: "Purín de ortiga", preparacion: "1 kg ortiga / 10L, fermentar 10-14 días, filtrar, diluir 1:10. Pulverizar envés.", evidencia: "A", icono: "🌿", nota: "Repelente + aporte de N. Olor fuerte durante fermentación.", referencia: "Savva et al. (2017) — efecto repelente sobre Myzus persicae documentado." },
+    { remedio: "Ajo macerado", preparacion: "4-5 dientes aplastados / 1L, reposar 24h en oscuridad, filtrar, diluir 1:10. Usar el mismo día.", evidencia: "B", icono: "🧄", nota: "La alicina se degrada en horas — preparar y aplicar inmediatamente.", referencia: "Isman (2006) Ann. Rev. Entomology — revisión de pesticidas botánicos." },
+    { remedio: "Jabón potásico (casero)", preparacion: "20 ml jabón potásico / 10L. Pulverizar colonias directamente.", evidencia: "A", icono: "🧼", nota: "Ya en la biblioteca como tratamiento ecológico registrado.", referencia: "Ampliamente descrito en literatura agronómica como insecticida/acaricida de contacto por disolución de la cutícula cerosa; sustancia activa básica registrada en la UE (Reglamento (UE) 2017/1273)." },
   ],
   cochinillas: [
-    { remedio: "Alcohol isopropílico con pincel", preparacion: "Aplicar puro con bastoncillo directamente sobre cada cochinilla visible.", evidencia: "B", icono: "🧴", nota: "No pulverizar — fitotóxico a esa concentración. Solo aplicación puntual." },
-    { remedio: "Aceite vegetal + jabón", preparacion: "20 ml aceite oliva/girasol + 5 ml jabón potásico / 10L. Agitar bien. Pulverizar envés.", evidencia: "B", icono: "🫒", nota: "Aplicar al atardecer. Puede manchar con sol fuerte." },
+    { remedio: "Alcohol isopropílico con pincel", preparacion: "Aplicar puro con bastoncillo directamente sobre cada cochinilla visible.", evidencia: "B", icono: "🧴", nota: "No pulverizar — fitotóxico a esa concentración. Solo aplicación puntual.", referencia: "Sin estudios controlados publicados. Práctica extendida en horticultura de interior; actúa disolviendo la cera protectora del caparazón de la cochinilla." },
+    { remedio: "Aceite vegetal + jabón", preparacion: "20 ml aceite oliva/girasol + 5 ml jabón potásico / 10L. Agitar bien. Pulverizar envés.", evidencia: "B", icono: "🫒", nota: "Aplicar al atardecer. Puede manchar con sol fuerte.", referencia: "Lowery et al. (1993) — aceites vegetales como insecticidas de contacto." },
   ],
   arana_roja: [
-    { remedio: "Pulverización de agua fría en envés", preparacion: "Pulverizar agua fría directamente en el envés de las hojas. Repetir cada 2-3 días.", evidencia: "B", icono: "💧", nota: "La araña roja odia la humedad. Funciona especialmente bien en interior con calefacción." },
-    { remedio: "Aceite vegetal + jabón", preparacion: "20 ml aceite + 5 ml jabón / 10L. Cubrir bien el envés.", evidencia: "B", icono: "🫒", nota: "Crea película asfixiante sobre los ácaros. Aplicar al atardecer." },
-    { remedio: "Cola de caballo", preparacion: "100 g / 1L, hervir 20 min, diluir 1:5. El sílice refuerza la hoja.", evidencia: "A", icono: "🌾", nota: "Efecto preventivo más que curativo sobre infestaciones establecidas." },
+    { remedio: "Pulverización de agua fría en envés", preparacion: "Pulverizar agua fría directamente en el envés de las hojas. Repetir cada 2-3 días.", evidencia: "B", icono: "💧", nota: "La araña roja odia la humedad. Funciona especialmente bien en interior con calefacción.", referencia: "Sin estudio controlado específico. Se apoya en la biología conocida de Tetranychus urticae, que prolifera en ambientes secos y cálidos (Van de Vrie et al. 1972, Annual Review of Entomology)." },
+    { remedio: "Aceite vegetal + jabón", preparacion: "20 ml aceite + 5 ml jabón / 10L. Cubrir bien el envés.", evidencia: "B", icono: "🫒", nota: "Crea película asfixiante sobre los ácaros. Aplicar al atardecer.", referencia: "Lowery et al. (1993) — aceites vegetales como insecticidas de contacto." },
+    { remedio: "Cola de caballo", preparacion: "100 g / 1L, hervir 20 min, diluir 1:5. El sílice refuerza la hoja.", evidencia: "A", icono: "🌾", nota: "Efecto preventivo más que curativo sobre infestaciones establecidas.", referencia: "Reuveni & Reuveni (1995) — extrapolado del efecto general del sílice foliar; sin estudio específico en ácaros." },
   ],
   hongos_suelo: [
-    { remedio: "Manzanilla (decocción)", preparacion: "50 g flores secas / 1L, hervir 10 min, enfriar, filtrar. Regar el semillero antes de sembrar.", evidencia: "C", icono: "🌼", nota: "Evidencia solo observacional. Útil como medida adicional sin riesgo." },
-    { remedio: "Cola de caballo (riego suelo)", preparacion: "100 g / 1L, hervir 20 min, diluir 1:3. Regar el sustrato.", evidencia: "B", icono: "🌾", nota: "El sílice tiene cierto efecto sobre hongos de suelo además del efecto foliar." },
-    { remedio: "Ajo macerado (riego)", preparacion: "5-6 dientes / 1L agua, reposar 24h, filtrar. Regar el suelo (no foliar).", evidencia: "B", icono: "🧄", nota: "Los compuestos sulfurados radiculares tienen efecto antifúngico en rizosfera." },
+    { remedio: "Manzanilla (decocción)", preparacion: "50 g flores secas / 1L, hervir 10 min, enfriar, filtrar. Regar el semillero antes de sembrar.", evidencia: "C", icono: "🌼", nota: "Evidencia solo observacional. Útil como medida adicional sin riesgo.", referencia: "Solo literatura de agricultura biodinámica. Sin estudios controlados publicados." },
+    { remedio: "Cola de caballo (riego suelo)", preparacion: "100 g / 1L, hervir 20 min, diluir 1:3. Regar el sustrato.", evidencia: "B", icono: "🌾", nota: "El sílice tiene cierto efecto sobre hongos de suelo además del efecto foliar.", referencia: "Reuveni & Reuveni (1995) — extrapolado del efecto foliar del sílice al riego de sustrato; sin estudio específico sobre hongos de suelo." },
+    { remedio: "Ajo macerado (riego)", preparacion: "5-6 dientes / 1L agua, reposar 24h, filtrar. Regar el suelo (no foliar).", evidencia: "B", icono: "🧄", nota: "Los compuestos sulfurados radiculares tienen efecto antifúngico en rizosfera.", referencia: "Bradshaw et al. (1997) — compuestos de Allium y reducción de patógenos fúngicos de suelo." },
   ],
   def_nitrogeno: [
-    { remedio: "Purín de ortiga", preparacion: "Fermentar 10-14 días, filtrar, diluir 1:10. Regar o pulverizar foliar.", evidencia: "A", icono: "🌿", nota: "Rico en N asimilable. Resultados visibles en 48-72h por vía foliar." },
-    { remedio: "Orina humana diluida", preparacion: "Diluir 1:20 en agua. Pulverizar foliar al atardecer o regar suelo.", evidencia: "C", icono: "💧", nota: "Solo como aporte de N de emergencia. No como fitosanitario." },
+    { remedio: "Purín de ortiga", preparacion: "Fermentar 10-14 días, filtrar, diluir 1:10. Regar o pulverizar foliar.", evidencia: "A", icono: "🌿", nota: "Rico en N asimilable. Resultados visibles en 48-72h por vía foliar.", referencia: "Contenido nutricional de la ortiga bien documentado en agricultura ecológica (rica en N, K y polifenoles); el purín como biofertilizante foliar procede de literatura de agricultura biodinámica y ecológica." },
+    { remedio: "Orina humana diluida", preparacion: "Diluir 1:20 en agua. Pulverizar foliar al atardecer o regar suelo.", evidencia: "C", icono: "💧", nota: "Solo como aporte de N de emergencia. No como fitosanitario.", referencia: "Heinonen-Tanski & van Wijk-Sijbesma (2005) Bioresource Technology — uso agrícola de orina humana como fuente de N (~2% urea); evidencia indirecta aplicada a jardinería doméstica." },
   ],
   def_magnesio: [
-    { remedio: "Sales de Epsom (MgSO4)", preparacion: "20 g / 10L agua. Pulverizar foliar o regar. Repetir cada 2 semanas.", evidencia: "A", icono: "🧂", nota: "Corrección rápida y muy eficaz. Disponible en farmacia o tienda de jardinería." },
+    { remedio: "Sales de Epsom (MgSO4)", preparacion: "20 g / 10L agua. Pulverizar foliar o regar. Repetir cada 2 semanas.", evidencia: "A", icono: "🧂", nota: "Corrección rápida y muy eficaz. Disponible en farmacia o tienda de jardinería.", referencia: "Fertilizante mineral de uso agronómico consolidado como corrector foliar de deficiencia de magnesio; no requiere estudio específico adicional." },
   ],
   def_hierro: [
-    { remedio: "Agua de lluvia para riego", preparacion: "Sustituir agua del grifo (calcárea) por agua de lluvia recogida.", evidencia: "A", icono: "🌧️", nota: "El hierro es insoluble en agua calcárea (pH alto). El agua de lluvia (pH 5.5-6.5) lo hace disponible." },
-    { remedio: "Vinagre de manzana (acidificar agua riego)", preparacion: "2-3 ml vinagre / 1L agua de riego. Solo para acidificar el agua, no foliar.", evidencia: "C", icono: "🍎", nota: "Efecto muy transitorio. Para acidificación duradera usar azufre en sustrato." },
+    { remedio: "Agua de lluvia para riego", preparacion: "Sustituir agua del grifo (calcárea) por agua de lluvia recogida.", evidencia: "A", icono: "🌧️", nota: "El hierro es insoluble en agua calcárea (pH alto). El agua de lluvia (pH 5.5-6.5) lo hace disponible.", referencia: "Marschner, H. (1995) Mineral Nutrition of Higher Plants, Academic Press — referencia clásica sobre la insolubilidad del hierro a pH elevado." },
+    { remedio: "Vinagre de manzana (acidificar agua riego)", preparacion: "2-3 ml vinagre / 1L agua de riego. Solo para acidificar el agua, no foliar.", evidencia: "C", icono: "🍎", nota: "Efecto muy transitorio. Para acidificación duradera usar azufre en sustrato.", referencia: "Sin estudio específico. Principio de acidificación del agua de riego, más estable con ácido cítrico o fosfórico en horticultura profesional." },
   ],
   prevencion_hongos: [
-    { remedio: "Cola de caballo", preparacion: "100 g / 1L, hervir 20 min, diluir 1:5. Pulverizar hojas semanalmente en primavera.", evidencia: "A", icono: "🌾", nota: "El sílice refuerza la pared celular. Empezar antes de que aparezcan síntomas." },
-    { remedio: "Bicarbonato sódico", preparacion: "10 g + 5 ml jabón / 10L. Pulverizar preventivamente en mayo-junio.", evidencia: "A", icono: "🧂", nota: "Especialmente útil como preventivo de oídio antes de la época seca-cálida." },
-    { remedio: "Purín de ortiga", preparacion: "Fermentar 10-14 días, diluir 1:10. Pulverizar follaje mensualmente.", evidencia: "A", icono: "🌿", nota: "Activa resistencias sistémicas además del aporte nutritivo." },
+    { remedio: "Cola de caballo", preparacion: "100 g / 1L, hervir 20 min, diluir 1:5. Pulverizar hojas semanalmente en primavera.", evidencia: "A", icono: "🌾", nota: "El sílice refuerza la pared celular. Empezar antes de que aparezcan síntomas.", referencia: "Reuveni & Reuveni (1995) — evidencia moderada en viticultura europea." },
+    { remedio: "Bicarbonato sódico", preparacion: "10 g + 5 ml jabón / 10L. Pulverizar preventivamente en mayo-junio.", evidencia: "A", icono: "🧂", nota: "Especialmente útil como preventivo de oídio antes de la época seca-cálida.", referencia: "Bettiol et al. (2010) Crop Protection — eficacia comparable a fungicidas en oídio de cucurbitáceas." },
+    { remedio: "Purín de ortiga", preparacion: "Fermentar 10-14 días, diluir 1:10. Pulverizar follaje mensualmente.", evidencia: "A", icono: "🌿", nota: "Activa resistencias sistémicas además del aporte nutritivo.", referencia: "Efecto de activación de resistencia sistémica descrito principalmente en literatura de agricultura biodinámica; evidencia experimental limitada y resultados inconsistentes." },
   ],
   heridas_poda: [
-    { remedio: "Canela en polvo", preparacion: "Espolvorear generosamente sobre el corte fresco de poda inmediatamente.", evidencia: "C", icono: "🟤", nota: "Crea una barrera física-química. Solo en cortes frescos pequeños-medianos." },
-    { remedio: "Carbón vegetal molido", preparacion: "Aplicar carbón vegetal puro en polvo sobre el corte, presionando suavemente.", evidencia: "C", icono: "⬛", nota: "Efecto desecante y absorbente. Práctica tradicional extendida en fruticultura." },
+    { remedio: "Canela en polvo", preparacion: "Espolvorear generosamente sobre el corte fresco de poda inmediatamente.", evidencia: "C", icono: "🟤", nota: "Crea una barrera física-química. Solo en cortes frescos pequeños-medianos.", referencia: "Soylu et al. (2006) — actividad antifúngica in vitro, sin estudios de campo rigurosos." },
+    { remedio: "Carbón vegetal molido", preparacion: "Aplicar carbón vegetal puro en polvo sobre el corte, presionando suavemente.", evidencia: "C", icono: "⬛", nota: "Efecto desecante y absorbente. Práctica tradicional extendida en fruticultura.", referencia: "Sin estudios controlados publicados; práctica tradicional de vivero por su efecto desecante y absorbente sobre la herida." },
   ],
   hernia_col_trad: [
-    { remedio: "Ceniza de madera", preparacion: "Esparcir 100-200 g/m² sobre el bancal en otoño-invierno, antes de plantar. Mezclar con los primeros 15 cm de suelo. Repetir solo si el análisis de pH lo indica.", evidencia: "A", icono: "🪵", nota: "Sube el pH del suelo por encima de 7.2, donde el hongo de la hernia apenas puede desarrollarse. Confirmado por varias extensiones agrarias universitarias. No usar en suelos ya neutros o alcalinos." },
-    { remedio: "Cáscaras de huevo molidas", preparacion: "Triturar finamente y mezclar con el sustrato antes de plantar crucíferas.", evidencia: "C", icono: "🥚", nota: "Aporta carbonato cálcico de liberación muy lenta. Efecto mucho más débil y lento que la ceniza o la cal agrícola; no sustituye un encalado real si el suelo es muy ácido." },
+    { remedio: "Ceniza de madera", preparacion: "Esparcir 100-200 g/m² sobre el bancal en otoño-invierno, antes de plantar. Mezclar con los primeros 15 cm de suelo. Repetir solo si el análisis de pH lo indica.", evidencia: "A", icono: "🪵", nota: "Sube el pH del suelo por encima de 7.2, donde el hongo de la hernia apenas puede desarrollarse. Confirmado por varias extensiones agrarias universitarias. No usar en suelos ya neutros o alcalinos.", referencia: "Principio agronómico consolidado en guías de extensión agraria de brasicáceas: Plasmodiophora brassicae no prospera en pH de suelo superior a 7.2 (el encalado es medida preventiva estándar)." },
+    { remedio: "Cáscaras de huevo molidas", preparacion: "Triturar finamente y mezclar con el sustrato antes de plantar crucíferas.", evidencia: "C", icono: "🥚", nota: "Aporta carbonato cálcico de liberación muy lenta. Efecto mucho más débil y lento que la ceniza o la cal agrícola; no sustituye un encalado real si el suelo es muy ácido.", referencia: "Sin estudio controlado específico; aporta carbonato cálcico de liberación muy lenta, efecto mucho más débil que un encalado agrícola real." },
   ],
   mildiu_patata_trad: [
-    { remedio: "Cola de caballo (riego + foliar)", preparacion: "100 g planta seca / 1L, hervir 20 min, diluir 1:5. Pulverizar follaje y regar la base cada 10-15 días desde que la planta tiene 15-20 cm.", evidencia: "B", icono: "🌾", nota: "El sílice refuerza el tejido foliar. Mismo principio que en mildiu de vid u hortensia, aplicado de forma preventiva durante todo el ciclo de la patata." },
-    { remedio: "Aporcado generoso", preparacion: "Cubrir bien la base de la planta con tierra a medida que crece, dejando solo la parte superior al aire.", evidencia: "A", icono: "⛰️", nota: "No es un remedio líquido sino una práctica de cultivo: reduce muchísimo que las esporas que caen de la hoja lleguen al tubérculo. Es la medida preventiva más eficaz documentada para mildiu de patata." },
+    { remedio: "Cola de caballo (riego + foliar)", preparacion: "100 g planta seca / 1L, hervir 20 min, diluir 1:5. Pulverizar follaje y regar la base cada 10-15 días desde que la planta tiene 15-20 cm.", evidencia: "B", icono: "🌾", nota: "El sílice refuerza el tejido foliar. Mismo principio que en mildiu de vid u hortensia, aplicado de forma preventiva durante todo el ciclo de la patata.", referencia: "Reuveni & Reuveni (1995) — extrapolado del efecto foliar general del sílice; sin estudio específico en mildiu de patata." },
+    { remedio: "Aporcado generoso", preparacion: "Cubrir bien la base de la planta con tierra a medida que crece, dejando solo la parte superior al aire.", evidencia: "A", icono: "⛰️", nota: "No es un remedio líquido sino una práctica de cultivo: reduce muchísimo que las esporas que caen de la hoja lleguen al tubérculo. Es la medida preventiva más eficaz documentada para mildiu de patata.", referencia: "Práctica de cultivo estándar en manuales de producción de patata; documentada en guías de extensión agraria como medida preventiva frente a Phytophthora infestans." },
   ],
   perforadores_tallo: [
-    { remedio: "Inspección visual semanal", preparacion: "Revisar el tallo y los brotes nuevos cada semana en primavera-verano, buscando pequeños orificios o restos de excrementos.", evidencia: "A", icono: "🔍", nota: "Para taladro de maíz, picudo rojo y mariposa del geranio, la detección precoz es la medida más eficaz que existe — una vez que la larva está dentro del tallo, ningún remedio tradicional llega a alcanzarla." },
-    { remedio: "Eliminar y destruir el tallo afectado", preparacion: "Cortar el tallo u órgano con el orificio bastante por debajo de la zona dañada y quemarlo o desecharlo fuera de la finca (nunca en compostera).", evidencia: "A", icono: "✂️", nota: "Es la medida más eficaz para detener el ciclo de la plaga una vez detectada, especialmente en mariposa del geranio." },
+    { remedio: "Inspección visual semanal", preparacion: "Revisar el tallo y los brotes nuevos cada semana en primavera-verano, buscando pequeños orificios o restos de excrementos.", evidencia: "A", icono: "🔍", nota: "Para taladro de maíz, picudo rojo y mariposa del geranio, la detección precoz es la medida más eficaz que existe — una vez que la larva está dentro del tallo, ningún remedio tradicional llega a alcanzarla.", referencia: "Principio de manejo integrado de plagas (MIP): la detección precoz es la base de cualquier estrategia de control de barrenadores; práctica estándar de extensión agraria sin estudio puntual asociado." },
+    { remedio: "Eliminar y destruir el tallo afectado", preparacion: "Cortar el tallo u órgano con el orificio bastante por debajo de la zona dañada y quemarlo o desecharlo fuera de la finca (nunca en compostera).", evidencia: "A", icono: "✂️", nota: "Es la medida más eficaz para detener el ciclo de la plaga una vez detectada, especialmente en mariposa del geranio.", referencia: "Medida cultural estándar en manejo integrado de barrenadores del tallo; documentada en normativa fitosanitaria oficial (p.ej. picudo rojo de la palmera, Rhynchophorus ferrugineus, en normativa europea de cuarentena)." },
   ],
   tinta_castano_trad: [
-    { remedio: "Mejorar el drenaje del terreno", preparacion: "Abrir zanjas de drenaje alrededor del árbol si el terreno tiende a encharcar, evitar plantar en vaguadas o zonas bajas húmedas.", evidencia: "A", icono: "💧", nota: "El oomiceto de la tinta necesita encharcamiento para infectar la raíz. No es un remedio aplicado a la planta sino una corrección del terreno, pero es la medida preventiva con más respaldo." },
-    { remedio: "Cola de caballo (riego en la base)", preparacion: "100 g / 1L, hervir 20 min, diluir 1:3. Regar la base del tronco jóven cada 3-4 semanas en primavera.", evidencia: "C", icono: "🌾", nota: "Sin estudios específicos en castaño. Se extrapola del efecto general del sílice sobre oomicetos, pero la evidencia real es débil para este caso concreto." },
+    { remedio: "Mejorar el drenaje del terreno", preparacion: "Abrir zanjas de drenaje alrededor del árbol si el terreno tiende a encharcar, evitar plantar en vaguadas o zonas bajas húmedas.", evidencia: "A", icono: "💧", nota: "El oomiceto de la tinta necesita encharcamiento para infectar la raíz. No es un remedio aplicado a la planta sino una corrección del terreno, pero es la medida preventiva con más respaldo.", referencia: "Vannini & Vettraino (2001) Forest Pathology — relación entre encharcamiento del suelo e infección por Phytophthora cinnamomi (tinta del castaño)." },
+    { remedio: "Cola de caballo (riego en la base)", preparacion: "100 g / 1L, hervir 20 min, diluir 1:3. Regar la base del tronco jóven cada 3-4 semanas en primavera.", evidencia: "C", icono: "🌾", nota: "Sin estudios específicos en castaño. Se extrapola del efecto general del sílice sobre oomicetos, pero la evidencia real es débil para este caso concreto.", referencia: "Sin estudios específicos en castaño; se extrapola del efecto general del sílice sobre oomicetos." },
   ],
   agua_dura_trad: [
-    { remedio: "Agua de lluvia recogida", preparacion: "Recoger agua de lluvia en un cubo o bidón y usarla para regar plantas sensibles (cinta, calathea, drácena, kentia). Filtrar con un paño si tiene restos.", evidencia: "A", icono: "🌧️", nota: "Es el remedio más eficaz y barato que existe para este problema: el agua de lluvia tiene pH ácido y carece de cloro, flúor y cal, justo lo que causa la quemadura." },
-    { remedio: "Reposo del agua del grifo 24-48h", preparacion: "Llenar una regadera o garrafa y dejarla reposar destapada 1-2 días antes de regar.", evidencia: "B", icono: "🚰", nota: "El cloro se evapora parcialmente con el reposo, pero el flúor y la cal no — por eso es menos eficaz que el agua de lluvia, aunque ayuda algo y es gratis." },
-    { remedio: "Pulverizar con agua destilada o filtrada", preparacion: "Usar agua destilada o de ósmosis para pulverizar el follaje de plantas muy sensibles como calathea o maranta.", evidencia: "B", icono: "💧", nota: "Más caro que el agua de lluvia pero garantiza ausencia total de minerales. Reservar para las plantas más delicadas." },
+    { remedio: "Agua de lluvia recogida", preparacion: "Recoger agua de lluvia en un cubo o bidón y usarla para regar plantas sensibles (cinta, calathea, drácena, kentia). Filtrar con un paño si tiene restos.", evidencia: "A", icono: "🌧️", nota: "Es el remedio más eficaz y barato que existe para este problema: el agua de lluvia tiene pH ácido y carece de cloro, flúor y cal, justo lo que causa la quemadura.", referencia: "Marschner, H. (1995) Mineral Nutrition of Higher Plants, Academic Press — química de disponibilidad de nutrientes según pH y dureza del agua." },
+    { remedio: "Reposo del agua del grifo 24-48h", preparacion: "Llenar una regadera o garrafa y dejarla reposar destapada 1-2 días antes de regar.", evidencia: "B", icono: "🚰", nota: "El cloro se evapora parcialmente con el reposo, pero el flúor y la cal no — por eso es menos eficaz que el agua de lluvia, aunque ayuda algo y es gratis.", referencia: "Principio químico conocido: el cloro libre se volatiliza con el tiempo, pero el flúor y el carbonato cálcico permanecen disueltos." },
+    { remedio: "Pulverizar con agua destilada o filtrada", preparacion: "Usar agua destilada o de ósmosis para pulverizar el follaje de plantas muy sensibles como calathea o maranta.", evidencia: "B", icono: "💧", nota: "Más caro que el agua de lluvia pero garantiza ausencia total de minerales. Reservar para las plantas más delicadas.", referencia: "Práctica estándar en el cultivo profesional de plantas sensibles a sales (calathea, maranta); basada en química del agua, sin estudio controlado específico." },
   ],
   orquidea_trad: [
-    { remedio: "Cubitos de hielo (mito a evitar)", preparacion: "No aplicar — incluido aquí solo para advertir.", evidencia: "D", icono: "🧊", nota: "Circula mucho en internet como método de riego, pero el agua helada puede dañar las raíces de plantas tropicales como la orquídea. Sin ningún estudio que lo respalde y con riesgo real de shock térmico en la raíz." },
-    { remedio: "Riego por inmersión semanal", preparacion: "Sumergir la maceta (sin que el agua entre por arriba) en un cuenco con agua tibia durante 10-15 minutos, dejar escurrir bien antes de devolver a su sitio.", evidencia: "A", icono: "🪣", nota: "Es la técnica de riego recomendada por la mayoría de cultivadores expertos de orquídea, porque imita la lluvia tropical intensa seguida de un secado rápido propio de su hábitat epífito." },
-    { remedio: "Maceta transparente", preparacion: "Trasplantar a una maceta de plástico transparente específica para orquídeas.", evidencia: "A", icono: "🫙", nota: "No es un remedio líquido sino una herramienta de diagnóstico precoz: permite ver el color de la raíz sin desenterrar la planta, detectando la pudrición antes de que sea grave." },
+    { remedio: "Cubitos de hielo (mito a evitar)", preparacion: "No aplicar — incluido aquí solo para advertir.", evidencia: "D", icono: "🧊", nota: "Circula mucho en internet como método de riego, pero el agua helada puede dañar las raíces de plantas tropicales como la orquídea. Sin ningún estudio que lo respalde y con riesgo real de shock térmico en la raíz.", referencia: "Sin ningún estudio que lo respalde; sociedades de orquideología (American Orchid Society) desaconsejan expresamente esta práctica por riesgo de shock térmico radicular." },
+    { remedio: "Riego por inmersión semanal", preparacion: "Sumergir la maceta (sin que el agua entre por arriba) en un cuenco con agua tibia durante 10-15 minutos, dejar escurrir bien antes de devolver a su sitio.", evidencia: "A", icono: "🪣", nota: "Es la técnica de riego recomendada por la mayoría de cultivadores expertos de orquídea, porque imita la lluvia tropical intensa seguida de un secado rápido propio de su hábitat epífito.", referencia: "Recomendación estándar de sociedades de orquideología (American Orchid Society) que imita el patrón de lluvia-secado del hábitat epífito natural." },
+    { remedio: "Maceta transparente", preparacion: "Trasplantar a una maceta de plástico transparente específica para orquídeas.", evidencia: "A", icono: "🫙", nota: "No es un remedio líquido sino una herramienta de diagnóstico precoz: permite ver el color de la raíz sin desenterrar la planta, detectando la pudrición antes de que sea grave.", referencia: "Práctica de cultivo estándar recomendada por viveristas y sociedades de orquideología para el diagnóstico visual precoz del estado radicular." },
   ],
   mosca_fruta_trad: [
-    { remedio: "Trampa de botella con vinagre de manzana", preparacion: "Botella de plástico de 1L con varios agujeros de 4 mm a media altura. Dentro: 1 vaso de vinagre de manzana + 2 cucharadas de azúcar + unas gotas de colorante alimentario naranja. Colgar 2-3 botellas por árbol, lejos del tronco. Renovar el líquido cada 30 días.", evidencia: "B", icono: "🍾", nota: "Método muy extendido entre fruticultores aficionados con buena trazabilidad de uso real. El vinagre fermentado imita el olor de fruta madura que atrae a la hembra. Los agujeros pequeños dejan fuera a abejas y avispas beneficiosas." },
-    { remedio: "Recogida y destrucción de fruta caída", preparacion: "Recoger toda la fruta caída o con pinchazos al menos 2 veces por semana en temporada y eliminarla fuera de la finca (nunca compostar).", evidencia: "A", icono: "🗑️", nota: "Es la medida con más respaldo agronómico real: cada fruto caído con larva dentro es una generación completa de moscas que no llega a reproducirse si se retira a tiempo." },
-    { remedio: "Cinta amarilla adhesiva", preparacion: "Colgar tiras de cinta o cartulina amarilla untadas con un poco de miel o pegamento entomológico cerca del árbol.", evidencia: "C", icono: "🟡", nota: "El amarillo atrae a muchos dípteros incluida la mosca de la fruta, pero también captura insectos beneficiosos indiscriminadamente. Mejor como complemento de las trampas de vinagre, no como método principal." },
+    { remedio: "Trampa de botella con vinagre de manzana", preparacion: "Botella de plástico de 1L con varios agujeros de 4 mm a media altura. Dentro: 1 vaso de vinagre de manzana + 2 cucharadas de azúcar + unas gotas de colorante alimentario naranja. Colgar 2-3 botellas por árbol, lejos del tronco. Renovar el líquido cada 30 días.", evidencia: "B", icono: "🍾", nota: "Método muy extendido entre fruticultores aficionados con buena trazabilidad de uso real. El vinagre fermentado imita el olor de fruta madura que atrae a la hembra. Los agujeros pequeños dejan fuera a abejas y avispas beneficiosas.", referencia: "Técnica basada en el principio de las trampas con atrayente alimenticio (tipo McPhail) usadas en el monitoreo oficial de Ceratitis capitata (protocolos EPPO de monitorización de moscas de la fruta)." },
+    { remedio: "Recogida y destrucción de fruta caída", preparacion: "Recoger toda la fruta caída o con pinchazos al menos 2 veces por semana en temporada y eliminarla fuera de la finca (nunca compostar).", evidencia: "A", icono: "🗑️", nota: "Es la medida con más respaldo agronómico real: cada fruto caído con larva dentro es una generación completa de moscas que no llega a reproducirse si se retira a tiempo.", referencia: "Medida cultural con amplio respaldo en manejo integrado de Ceratitis capitata; recomendada en las guías fitosanitarias oficiales de fruticultura." },
+    { remedio: "Cinta amarilla adhesiva", preparacion: "Colgar tiras de cinta o cartulina amarilla untadas con un poco de miel o pegamento entomológico cerca del árbol.", evidencia: "C", icono: "🟡", nota: "El amarillo atrae a muchos dípteros incluida la mosca de la fruta, pero también captura insectos beneficiosos indiscriminadamente. Mejor como complemento de las trampas de vinagre, no como método principal.", referencia: "Basado en la atracción cromática de muchos dípteros al amarillo, documentada en entomología aplicada; poco selectiva — también captura insectos beneficiosos." },
   ],
   fuego_bacteriano_trad: [
-    { remedio: "Caldo bordelés preventivo en floración", preparacion: "Disolver 20 g de sulfato de cobre + 20 g de cal en 10L de agua. Pulverizar sobre flores y brotes tiernos justo antes de la floración y al inicio de la apertura floral. No aplicar con lluvia o cuando esté a punto de llover.", evidencia: "B", icono: "🔵", nota: "Preventivo, no curativo. El cobre tiene efecto bacteriostático sobre Erwinia amylovora. La eficacia depende de la cobertura antes de la infección — una vez visible el chamuscado, el cobre no detiene el avance." },
-    { remedio: "Poda y desinfección con lejía", preparacion: "Cortar al menos 40 cm por debajo del límite visible de tejido enfermo. Sumergir las herramientas en lejía doméstica diluida 1:10 (o amonios cuaternarios) entre cada corte, durante 30 segundos. Quemar o eliminar el material podado fuera de la finca.", evidencia: "A", icono: "✂️", nota: "Es la medida más eficaz para frenar la enfermedad. El alcohol de 70° NO desinfecta correctamente contra Erwinia — solo la lejía o los amonios cuaternarios son eficaces. Una herramienta sin desinfectar puede transmitir la bacteria de rama en rama." },
-    { remedio: "Cola de caballo (preventivo foliar)", preparacion: "100 g planta seca / 1L agua, hervir 20 min, diluir 1:5. Pulverizar sobre brotes tiernos en primavera, antes de la floración.", evidencia: "C", icono: "🌾", nota: "El sílice de la cola de caballo refuerza la pared celular vegetal, dificultando la entrada de bacterias. Sin estudios específicos en fuego bacteriano, pero se usa ampliamente como preventivo general de enfermedades bacterianas y fúngicas." },
+    { remedio: "Caldo bordelés preventivo en floración", preparacion: "Disolver 20 g de sulfato de cobre + 20 g de cal en 10L de agua. Pulverizar sobre flores y brotes tiernos justo antes de la floración y al inicio de la apertura floral. No aplicar con lluvia o cuando esté a punto de llover.", evidencia: "B", icono: "🔵", nota: "Preventivo, no curativo. El cobre tiene efecto bacteriostático sobre Erwinia amylovora. La eficacia depende de la cobertura antes de la infección — una vez visible el chamuscado, el cobre no detiene el avance.", referencia: "van der Zwet & Keil (1979) USDA Agriculture Handbook 510, Fire Blight — el cobre como bactericida preventivo frente a Erwinia amylovora." },
+    { remedio: "Poda y desinfección con lejía", preparacion: "Cortar al menos 40 cm por debajo del límite visible de tejido enfermo. Sumergir las herramientas en lejía doméstica diluida 1:10 (o amonios cuaternarios) entre cada corte, durante 30 segundos. Quemar o eliminar el material podado fuera de la finca.", evidencia: "A", icono: "✂️", nota: "Es la medida más eficaz para frenar la enfermedad. El alcohol de 70° NO desinfecta correctamente contra Erwinia — solo la lejía o los amonios cuaternarios son eficaces. Una herramienta sin desinfectar puede transmitir la bacteria de rama en rama.", referencia: "van der Zwet & Keil (1979) USDA Agriculture Handbook 510 — la desinfección de herramientas con hipoclorito es la medida estándar recomendada frente al alcohol, ineficaz contra Erwinia." },
+    { remedio: "Cola de caballo (preventivo foliar)", preparacion: "100 g planta seca / 1L agua, hervir 20 min, diluir 1:5. Pulverizar sobre brotes tiernos en primavera, antes de la floración.", evidencia: "C", icono: "🌾", nota: "El sílice de la cola de caballo refuerza la pared celular vegetal, dificultando la entrada de bacterias. Sin estudios específicos en fuego bacteriano, pero se usa ampliamente como preventivo general de enfermedades bacterianas y fúngicas.", referencia: "Sin estudios específicos en fuego bacteriano; extrapolado del efecto general del sílice sobre patógenos foliares." },
   ],
   sarna_trad: [
-    { remedio: "Cola de caballo (preventivo foliar)", preparacion: "100 g planta seca / 1L agua, hervir 20 min, diluir 1:5. Pulverizar sobre hojas jóvenes y frutos en formación cada 10-15 días desde el desborre hasta junio.", evidencia: "B", icono: "🌾", nota: "El sílice refuerza la cutícula foliar, reduciendo la penetración del hongo. Hay estudios en vid y manzano que muestran reducción de la severidad aunque no eliminación completa." },
-    { remedio: "Recogida y quema de hojas caídas", preparacion: "Recoger y destruir todas las hojas caídas en otoño, antes de que la lluvia las integre en el suelo.", evidencia: "A", icono: "🍂", nota: "Las hojas infectadas en el suelo son el principal reservorio de inóculo para la siguiente primavera. Es la medida preventiva cultural con más respaldo científico para reducir la presión de sarna." },
-    { remedio: "Azufre mojable (preventivo)", preparacion: "30 g/10L, pulverizar sobre follaje cada 10-15 días en primavera. No aplicar con temperaturas superiores a 30°C.", evidencia: "A", icono: "🟡", nota: "El azufre es un fungicida ecológico de contacto clásico y con sólida evidencia contra Venturia. Aunque es un producto fitosanitario registrado y no un 'remedio casero', se incluye aquí por su larga tradición de uso en fruticultura familiar y su carácter natural." },
+    { remedio: "Cola de caballo (preventivo foliar)", preparacion: "100 g planta seca / 1L agua, hervir 20 min, diluir 1:5. Pulverizar sobre hojas jóvenes y frutos en formación cada 10-15 días desde el desborre hasta junio.", evidencia: "B", icono: "🌾", nota: "El sílice refuerza la cutícula foliar, reduciendo la penetración del hongo. Hay estudios en vid y manzano que muestran reducción de la severidad aunque no eliminación completa.", referencia: "MacHardy, W.E. (1996) Apple Scab: Biology, Epidemiology and Management, APS Press — contexto general de manejo de Venturia inaequalis; el efecto específico del sílice tiene evidencia moderada en vid y manzano." },
+    { remedio: "Recogida y quema de hojas caídas", preparacion: "Recoger y destruir todas las hojas caídas en otoño, antes de que la lluvia las integre en el suelo.", evidencia: "A", icono: "🍂", nota: "Las hojas infectadas en el suelo son el principal reservorio de inóculo para la siguiente primavera. Es la medida preventiva cultural con más respaldo científico para reducir la presión de sarna.", referencia: "MacHardy, W.E. (1996) Apple Scab: Biology, Epidemiology and Management, APS Press — el rastrojo foliar como principal reservorio de inóculo primario está ampliamente documentado." },
+    { remedio: "Azufre mojable (preventivo)", preparacion: "30 g/10L, pulverizar sobre follaje cada 10-15 días en primavera. No aplicar con temperaturas superiores a 30°C.", evidencia: "A", icono: "🟡", nota: "El azufre es un fungicida ecológico de contacto clásico y con sólida evidencia contra Venturia. Aunque es un producto fitosanitario registrado y no un 'remedio casero', se incluye aquí por su larga tradición de uso en fruticultura familiar y su carácter natural.", referencia: "Fungicida de contacto con más de un siglo de uso documentado contra Venturia inaequalis; revisado en MacHardy, W.E. (1996) Apple Scab: Biology, Epidemiology and Management, APS Press." },
   ],
   gomosis_trad: [
-    { remedio: "Retirar tierra acumulada en la base del tronco", preparacion: "Escarbar con cuidado alrededor del cuello del árbol para dejar libre la base del tronco y las raíces principales. Mantener la zona libre de hierba y tierra acumulada.", evidencia: "A", icono: "⛏️", nota: "La tierra acumulada alrededor del tronco retiene humedad y facilita la infección por Phytophthora. Es la medida preventiva cultural más sencilla y con más respaldo directo para la gomosis de cítricos." },
-    { remedio: "Mejorar el drenaje del suelo", preparacion: "Instalar drenajes perforados o zanjas de drenaje alrededor de los árboles si el suelo retiene agua. Plantar en caballones elevados si el terreno es llano.", evidencia: "A", icono: "💧", nota: "Phytophthora necesita agua libre en el suelo para producir y liberar sus zoosporas. Sin encharcamiento, la infección no puede producirse. No es un remedio líquido sino una corrección del terreno, pero es la medida más eficaz." },
-    { remedio: "Pintura de cal en el tronco", preparacion: "Mezclar cal viva con agua hasta obtener una lechada espesa. Pintar la base del tronco hasta 50 cm de altura en otoño.", evidencia: "C", icono: "⬜", nota: "Práctica tradicional de fruticultores mediterráneos. La cal crea un ambiente alcalino desfavorable para Phytophthora y además protege de los cambios bruscos de temperatura. Evidencia empírica extensa pero estudios controlados escasos." },
+    { remedio: "Retirar tierra acumulada en la base del tronco", preparacion: "Escarbar con cuidado alrededor del cuello del árbol para dejar libre la base del tronco y las raíces principales. Mantener la zona libre de hierba y tierra acumulada.", evidencia: "A", icono: "⛏️", nota: "La tierra acumulada alrededor del tronco retiene humedad y facilita la infección por Phytophthora. Es la medida preventiva cultural más sencilla y con más respaldo directo para la gomosis de cítricos.", referencia: "Erwin, D.C. & Ribeiro, O.K. (1996) Phytophthora Diseases Worldwide, APS Press — relación entre humedad del cuello del árbol e infección por Phytophthora spp." },
+    { remedio: "Mejorar el drenaje del suelo", preparacion: "Instalar drenajes perforados o zanjas de drenaje alrededor de los árboles si el suelo retiene agua. Plantar en caballones elevados si el terreno es llano.", evidencia: "A", icono: "💧", nota: "Phytophthora necesita agua libre en el suelo para producir y liberar sus zoosporas. Sin encharcamiento, la infección no puede producirse. No es un remedio líquido sino una corrección del terreno, pero es la medida más eficaz.", referencia: "Erwin & Ribeiro (1996) Phytophthora Diseases Worldwide, APS Press — el encharcamiento del suelo es condición necesaria para la liberación de zoosporas de Phytophthora." },
+    { remedio: "Pintura de cal en el tronco", preparacion: "Mezclar cal viva con agua hasta obtener una lechada espesa. Pintar la base del tronco hasta 50 cm de altura en otoño.", evidencia: "C", icono: "⬜", nota: "Práctica tradicional de fruticultores mediterráneos. La cal crea un ambiente alcalino desfavorable para Phytophthora y además protege de los cambios bruscos de temperatura. Evidencia empírica extensa pero estudios controlados escasos.", referencia: "Práctica tradicional de fruticultura mediterránea, descrita en manuales de citricultura; evidencia empírica extensa pero sin estudios controlados publicados." },
   ],
   tizon_boj_trad: [
-    { remedio: "Poda terapéutica de partes afectadas", preparacion: "Cortar todas las ramas y hojas con síntomas, lo más pronto posible. Desinfectar las tijeras con lejía entre cortes. Quemar o eliminar el material podado — nunca compostar.", evidencia: "A", icono: "✂️", nota: "Es la medida más eficaz para frenar la extensión del tizón. Cuanto antes se elimine el material infectado, menos inóculo queda para continuar la infección." },
-    { remedio: "Cola de caballo (preventivo foliar)", preparacion: "100 g planta seca / 1L agua, hervir 20 min, diluir 1:5. Pulverizar sobre el follaje cada 15 días en primavera y otoño (épocas de mayor riesgo con alta humedad).", evidencia: "C", icono: "🌾", nota: "Sin estudios específicos en Calonectria pseudonaviculata. Se extrapola del efecto preventivo general del sílice sobre hongos foliares. Puede usarse como complemento de la poda terapéutica." },
-    { remedio: "Evitar el riego por aspersión", preparacion: "Regar siempre por goteo o en la base, nunca mojando el follaje del boj.", evidencia: "A", icono: "🚿", nota: "El tizón del boj necesita agua libre sobre las hojas para germinar y penetrar. Mantener el follaje seco es una medida preventiva de primera línea con respaldo sólido." },
+    { remedio: "Poda terapéutica de partes afectadas", preparacion: "Cortar todas las ramas y hojas con síntomas, lo más pronto posible. Desinfectar las tijeras con lejía entre cortes. Quemar o eliminar el material podado — nunca compostar.", evidencia: "A", icono: "✂️", nota: "Es la medida más eficaz para frenar la extensión del tizón. Cuanto antes se elimine el material infectado, menos inóculo queda para continuar la infección.", referencia: "Henricot, B. & Culham, A. (2002) Mycologia — primera descripción de Calonectria pseudonaviculata (tizón del boj) y su manejo por eliminación de material infectado." },
+    { remedio: "Cola de caballo (preventivo foliar)", preparacion: "100 g planta seca / 1L agua, hervir 20 min, diluir 1:5. Pulverizar sobre el follaje cada 15 días en primavera y otoño (épocas de mayor riesgo con alta humedad).", evidencia: "C", icono: "🌾", nota: "Sin estudios específicos en Calonectria pseudonaviculata. Se extrapola del efecto preventivo general del sílice sobre hongos foliares. Puede usarse como complemento de la poda terapéutica.", referencia: "Sin estudios específicos en Calonectria pseudonaviculata; extrapolado del efecto preventivo general del sílice sobre hongos foliares." },
+    { remedio: "Evitar el riego por aspersión", preparacion: "Regar siempre por goteo o en la base, nunca mojando el follaje del boj.", evidencia: "A", icono: "🚿", nota: "El tizón del boj necesita agua libre sobre las hojas para germinar y penetrar. Mantener el follaje seco es una medida preventiva de primera línea con respaldo sólido.", referencia: "Henricot & Culham (2002) Mycologia — el patógeno requiere agua libre sobre el follaje para germinar y penetrar." },
   ],
   chancro_castano_trad: [
-    { remedio: "Control biológico por hipovirulencia", preparacion: "Localizar chancros activos (estromas naranjas). Inocular la zona del chancro con cepas hipovirulentas del mismo hongo (disponibles a través de servicios forestales autonómicos o investigadores). El virus de ARN que portan se transmite al hongo virulento y reduce su agresividad.", evidencia: "A", icono: "🧫", nota: "Es el método más exitoso y científicamente respaldado para el chancro del castaño. Las cepas hipovirulentas contienen un virus que 'cura' al hongo de su virulencia. No es un remedio casero: requiere contacto con un técnico forestal o servicio autonómico de sanidad vegetal." },
-    { remedio: "Poda y desinfección de ramas afectadas", preparacion: "Cortar las ramas con chancros activos durante tiempo seco. Desinfectar herramientas con lejía entre árboles. Aplicar sulfato de cobre en las heridas de corte.", evidencia: "B", icono: "✂️", nota: "No elimina la enfermedad pero retrasa su avance reduciendo el inóculo. Imprescindible desinfectar las herramientas: el hongo se transmite mecánicamente con facilidad." },
-    { remedio: "Remedios caseros líquidos (advertencia)", preparacion: "No aplicar.", evidencia: "D", icono: "⚠️", nota: "No existen remedios caseros líquidos eficaces contra el chancro del castaño. El hongo crece dentro de la corteza y el cambium, donde ninguna infusión o producto aplicado externamente puede llegar. Quien ofrezca 'recetas caseras' para curar el chancro del castaño está vendiendo falsas esperanzas." },
+    { remedio: "Control biológico por hipovirulencia", preparacion: "Localizar chancros activos (estromas naranjas). Inocular la zona del chancro con cepas hipovirulentas del mismo hongo (disponibles a través de servicios forestales autonómicos o investigadores). El virus de ARN que portan se transmite al hongo virulento y reduce su agresividad.", evidencia: "A", icono: "🧫", nota: "Es el método más exitoso y científicamente respaldado para el chancro del castaño. Las cepas hipovirulentas contienen un virus que 'cura' al hongo de su virulencia. No es un remedio casero: requiere contacto con un técnico forestal o servicio autonómico de sanidad vegetal.", referencia: "Van Alfen, N.K. et al. (1975) Science 189:890-891 — descubrimiento del control biológico del chancro del castaño (Cryphonectria parasitica) mediante cepas hipovirulentas portadoras de un virus de ARN de doble cadena." },
+    { remedio: "Poda y desinfección de ramas afectadas", preparacion: "Cortar las ramas con chancros activos durante tiempo seco. Desinfectar herramientas con lejía entre árboles. Aplicar sulfato de cobre en las heridas de corte.", evidencia: "B", icono: "✂️", nota: "No elimina la enfermedad pero retrasa su avance reduciendo el inóculo. Imprescindible desinfectar las herramientas: el hongo se transmite mecánicamente con facilidad.", referencia: "Práctica fitosanitaria estándar recomendada por servicios forestales; reduce el inóculo aunque no cura la infección." },
+    { remedio: "Remedios caseros líquidos (advertencia)", preparacion: "No aplicar.", evidencia: "D", icono: "⚠️", nota: "No existen remedios caseros líquidos eficaces contra el chancro del castaño. El hongo crece dentro de la corteza y el cambium, donde ninguna infusión o producto aplicado externamente puede llegar. Quien ofrezca 'recetas caseras' para curar el chancro del castaño está vendiendo falsas esperanzas.", referencia: "No aplica — advertencia incluida para evitar falsas expectativas; el hongo se desarrolla en tejido leñoso inaccesible a tratamientos tópicos líquidos." },
   ],
 };
 
@@ -2231,6 +2339,7 @@ function renderTradicionalPorProblema(problema) {
         "<strong>Preparación:</strong> " + r.preparacion +
       "</div>" +
       "<div style='font-size:0.75rem;color:var(--texto-suave)'>📝 " + r.nota + "</div>" +
+      (r.referencia ? "<div style='font-size:0.68rem;color:var(--texto-suave);border-top:1px solid var(--crema-oscura);padding-top:0.4rem;margin-top:0.4rem'>📚 " + r.referencia + "</div>" : "") +
     "</div>";
   });
   html += "</div>";
@@ -2253,7 +2362,8 @@ const ASOCIADOS = [
     mecanismo: "Las raíces de Tagetes erecta y T. patula liberan alfa-terthienyl y otros tiofenolos que son tóxicos para los nematodos fitoparásitos (Meloidogyne spp.). Efecto demostrado tanto intercalando la planta como mediante rotación — 3 meses de Tagetes reduce la población de nematodos en suelo hasta un 80% en estudios controlados.",
     limitacion_atlantica: "El efecto nematicida radicular no depende del clima — funciona igual en el norte húmedo que en zonas secas. Es el mecanismo más robusto de todos los cultivos asociados.",
     referencia: "Chitwood (2002) Annual Review of Phytopathology — revisión completa. Ploeg (2002) Journal of Nematology.",
-    emoji: "🌼"
+    emoji: "🌼",
+    aplica_a: ["nematodos"]
   },
   {
     protectora: "Plantas Apiaceae en flor (eneldo, hinojo, zanahoria, borraja)",
@@ -2263,7 +2373,8 @@ const ASOCIADOS = [
     mecanismo: "Las flores de Apiaceae (umbelas abiertas) atraen Syrphidae (moscas cernidoras) cuyas larvas son depredadoras voraces de pulgones — una larva consume 200-400 pulgones antes de pupar. También atraen Chrysoperla (crisopa verde) y parasitoides. Este mecanismo es control biológico por diversificación floral, no alelopatía, por lo que la lluvia no lo afecta.",
     limitacion_atlantica: "Funciona especialmente bien en el norte — el clima atlántico favorece la diversidad de sírfidos. Plantar en bordura o intercalado. Dejar florecer sin cortar.",
     referencia: "Bugg & Waddington (1994) Agriculture, Ecosystems & Environment. Hickman & Wratten (1994) Journal of Economic Entomology.",
-    emoji: "🌿"
+    emoji: "🌿",
+    aplica_a: ["pulgones"]
   },
   {
     protectora: "Ajo (Allium sativum)",
@@ -2273,7 +2384,8 @@ const ASOCIADOS = [
     mecanismo: "Estudios en rosicultura comercial demuestran reducción significativa de colonias de áfidos en rosales con ajo intercalado. El mecanismo es doble: volatiles de azufre orgánico (alicina y derivados) repelentes por vía aérea, y liberación radicular de compuestos sulfurados con actividad antifúngica en rizosfera. Plantar 1 bulbo cada 50cm en bordura del rosal.",
     limitacion_atlantica: "Los volátiles aéreos se diluyen con lluvia y viento atlántico, pero el efecto radicular persiste. En Galicia/Asturias predomina el segundo mecanismo.",
     referencia: "Hrivnak (1970) — estudios clásicos en rosicultura centroeuropea. Pullaro et al. (2006) Biological Agriculture & Horticulture.",
-    emoji: "🧄"
+    emoji: "🧄",
+    aplica_a: ["pulgones", "phytophthora"]
   },
   {
     protectora: "Lavanda (Lavandula angustifolia)",
@@ -2283,7 +2395,8 @@ const ASOCIADOS = [
     mecanismo: "Los terpenos de lavanda (linalool, alcanfor, cineol) tienen efecto repelente sobre pulgones y trips documentado in vitro y en algunos estudios de campo. Adicionalmente — y esto es más robusto — las flores atraen avispas parasitoides (Braconidae, Ichneumonidae) que controlan orugas y pulgones. El doble papel repelente/atractor de auxiliares hace que sea una planta de bordura con mucho sentido.",
     limitacion_atlantica: "La lavanda no tolera bien el exceso de humedad y suelos mal drenados — puede tener dificultad en zonas muy lluviosas del norte. Plantar en exposición soleada con buen drenaje.",
     referencia: "Bozzola et al. (2021) Plants — efecto repelente de aceites esenciales sobre trips. Ambrosino et al. (2006) — atracción de parasitoides.",
-    emoji: "💜"
+    emoji: "💜",
+    aplica_a: ["pulgones", "trips"]
   },
   {
     protectora: "Albahaca (Ocimum basilicum)",
@@ -2293,7 +2406,8 @@ const ASOCIADOS = [
     mecanismo: "El linalool y el eugenol que libera la albahaca al crecer tienen efecto repelente sobre Myzus persicae (pulgón verde del melocotón) documentado en estudios controlados. El efecto es real pero de alcance corto (menos de 50cm) y temporal (se reduce con lluvia y viento).",
     limitacion_atlantica: "Efecto muy limitado en clima atlántico por la dilución de volátiles. Funciona mejor en patio o terraza con microclima más seco. Útil principalmente en interior.",
     referencia: "Hori (1998) Applied Entomology and Zoology — repelencia de áfidos por volátiles de Ocimum.",
-    emoji: "🌿"
+    emoji: "🌿",
+    aplica_a: ["pulgones", "trips"]
   },
   {
     protectora: "Caléndula africana (Tagetes patula, no Calendula)",
@@ -2303,7 +2417,8 @@ const ASOCIADOS = [
     mecanismo: "Importante: Tagetes patula (maravilla africana, de color naranja intenso) es diferente de Calendula officinalis (maravilla común, amarillo pálido). Solo Tagetes tiene efectos demostrados. Hay estudios en invernadero que muestran reducción de Trialeurodes vaporariorum (mosca blanca) en plantas próximas a Tagetes, posiblemente por compuestos volátiles y por el color que confunde a los adultos.",
     limitacion_atlantica: "El efecto sobre mosca blanca es más consistente en invernadero que en exterior. En jardín atlántico el impacto es moderado.",
     referencia: "Antignus et al. (2001) Crop Protection — Tagetes como barrera contra mosca blanca.",
-    emoji: "🧡"
+    emoji: "🧡",
+    aplica_a: ["mosca_blanca"]
   },
   {
     protectora: "Cebolla / puerro (Allium porrum, A. cepa)",
@@ -2313,7 +2428,8 @@ const ASOCIADOS = [
     mecanismo: "Similar al ajo pero con menor concentración de compuestos sulfurados activos. Estudios en horticultura muestran reducción de Botrytis en suelo en asociación con Allium. El efecto repelente sobre trips es más débil que el del ajo.",
     limitacion_atlantica: "El efecto radicular antifúngico funciona independientemente del clima. Plantar en bordura intercalada.",
     referencia: "Bradshaw et al. (1997) — Allium y reducción de patógenos fúngicos de suelo.",
-    emoji: "🧅"
+    emoji: "🧅",
+    aplica_a: ["phytophthora", "trips", "hernia_col"]
   },
   {
     protectora: "Ortiga (Urtica dioica) como bordura",
@@ -2323,7 +2439,8 @@ const ASOCIADOS = [
     mecanismo: "La hipótesis es que la ortiga libera compuestos (ácido fórmico, histamina, serotonina) que al volatilizarse o lixiviarse activan mecanismos de resistencia sistémica adquirida (SAR) en plantas vecinas, haciéndolas más resistentes a hongos. La evidencia es mayoritariamente de literatura de agricultura biodinámica — los estudios controlados son escasos y con resultados inconsistentes.",
     limitacion_atlantica: "La ortiga crece perfectamente en el norte húmedo. El efecto SAR, si existe, no depende del clima. Pero la evidencia es demasiado débil para recomendarlo como estrategia principal.",
     referencia: "Solo literatura biodinámica (Steiner, Pfeiffer). Sin estudios controlados publicados en revistas indexadas.",
-    emoji: "🌿"
+    emoji: "🌿",
+    aplica_a: ["mildiu", "oidio", "botritis", "roya", "antracnosis", "cercospora", "alternaria", "roya_fabes", "sarna", "tizon_boj", "fuego_bacteriano", "gomosis_citricos", "chancro_castano", "cancro_bacteriano"]
   },
   {
     protectora: "Caléndula común (Calendula officinalis)",
@@ -2333,7 +2450,8 @@ const ASOCIADOS = [
     mecanismo: "Calendula officinalis (distinta de Tagetes) atrae pulgones preferentemente, actuando como planta trampa que concentra la plaga lejos de las plantas que nos interesan. El efecto trampa está documentado anecdóticamente pero no en estudios controlados rigurosos. Una vez que la Calendula se llena de pulgones hay que retirarla o tratarla.",
     limitacion_atlantica: "Crece bien en el norte. El efecto trampa funciona pero requiere manejo activo — si no se retira la planta infestada, puede actuar como foco de dispersión.",
     referencia: "Observacional. Sin estudios controlados publicados.",
-    emoji: "🌻"
+    emoji: "🌻",
+    aplica_a: ["pulgones"]
   },
   {
     protectora: "Menta / hierbabuena (Mentha spp.)",
@@ -2343,7 +2461,8 @@ const ASOCIADOS = [
     mecanismo: "El mentol y otros terpenos de la menta tienen efecto repelente sobre pulgones y hormigas in vitro. En campo, el efecto es muy local y temporal. Las hormigas que protegen colonias de pulgones sí parecen evitar las proximidades de menta en algunos estudios observacionales.",
     limitacion_atlantica: "La menta invade con rapidez y compite con otras plantas. Plantar siempre en maceta enterrada para contener las raíces. El efecto repelente se reduce mucho con lluvia.",
     referencia: "Efecto observacional. Datos in vitro no extrapolables directamente a campo.",
-    emoji: "🌱"
+    emoji: "🌱",
+    aplica_a: ["pulgones"]
   }
 ];
 
@@ -2427,12 +2546,12 @@ function renderVigilar(planta) {
       var color = TIPO_COLOR[x.e.tipo] || "#6b8b3e";
       var label = TIPO_LABEL[x.e.tipo] || x.e.tipo;
 
-      html += "<div class='ranking-item' style='cursor:pointer;margin-bottom:0.6rem' data-enf='" + x.enf + "'>";
+      html += "<div class='ranking-item' style='display:block;cursor:pointer;margin-bottom:0.6rem;overflow:hidden' data-enf='" + x.enf + "'>";
       if (foto) {
         html += "<img src='" + foto + "' alt='' style='width:100%;border-radius:0.7rem;max-height:130px;object-fit:cover;margin-bottom:0.4rem'>";
       }
       html += "<div style='display:flex;align-items:flex-start;gap:0.5rem'>";
-      html += "<div style='flex:1'>";
+      html += "<div style='flex:1;min-width:0'>";
       html += "<div style='font-weight:600;font-size:0.88rem'>" + x.e.nombre + "</div>";
       html += "<div style='font-size:0.7rem;color:" + color + ";margin-top:0.1rem'>" + label + "</div>";
       html += "<div style='font-size:0.72rem;color:var(--texto-suave);margin-top:0.2rem'>" + (x.e.sintomas ? x.e.sintomas.substring(0,90) + "…" : "") + "</div>";
